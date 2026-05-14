@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <script src="lib/p5.js"></script>
+  <script src="lib/p5.sound.js"></script>
+  <link rel="stylesheet" type="text/css" href="style.css?v=2" />
+  <meta charset="utf-8" />
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#000000">
+</head>
+
+<body>
+  <main></main>
+  <div id="loading-screen">
+    <div class="left"></div>
+    <div class="right"></div>
+    <div class="bottom"></div>
+    <div class="top">loading</div>
+  </div>
+
+  <script src="barcode.js?v=2"></script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/service-worker.js", {scope: "/"})
+          .then(reg => console.log("✅ Service Worker registered", reg))
+          .catch(err => console.error("❌ Service Worker failed", err));
+      });
+    }
+
+    let startButton;
+    let font;
+    let keyInput = "";
+    let sfx;
+
+    let out;
+
+    let success;
+
+    let sizeRef;
+    let uiColor = "#000088"
+
+    function preload() {
+      font = loadFont("assets/Nunito-Bold.ttf");
+      // font = loadFont("assets/Amarante-Regular.ttf");
+      sfx = loadSound("assets/glitch2.wav");
+      out = loadSound("assets/whoosh.mp3");
+    }
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+      sizeRef = calcSizeRef(width, height);
+      startButton = new BarcodeButton(1, 10, 0.2, 3000, 500, 5000, 4, sfx, 0.4);
+      // startButton = new BarcodeButton(1, 10, 0.5, 1, 1, 1, 4);
+      textFont(font);
+      setTimeout(() => {
+        document.querySelector("#loading-screen").classList.add("loaded");
+      }, 200);
+    }
+
+    function draw() {
+      background(255);
+      textSize(round(sizeRef * 0.08));
+      fill(uiColor);
+      noStroke();
+      textAlign(CENTER, CENTER);
+      text("scan to play", width / 2, height / 2 - sizeRef * 0.1);
+      startButton.display(width / 2, height / 2 + sizeRef * 0.05, sizeRef * 0.2, sizeRef * 0.1, uiColor);
+    }
+
+    function keyPressed() {
+      if (key === "Enter") {
+        keyInput = extractLastTwoCharacters(keyInput);
+        console.log(`SCANNED ${keyInput}`);
+
+        if (keyInput == "01") {
+          startButton.clickAnim.trigger();
+          out.play();
+          document.querySelector("#loading-screen").classList.add("exit");
+          setTimeout(() => {
+            window.location.href = "menu.html";
+          }, 500);
+        }
+        keyInput = "";
+      } else {
+        keyInput += key;
+      }
+    }
+
+  </script>
+</body>
+
+</html>

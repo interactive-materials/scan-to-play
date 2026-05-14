@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <script src="lib/p5.js"></script>
+  <script src="lib/p5.sound.js"></script>
+  <link rel="stylesheet" type="text/css" href="style.css?v=2" />
+  <meta charset="utf-8" />
+</head>
+
+<body>
+  <main></main>
+  <div id="loading-screen">
+    <div class="left"></div>
+    <div class="right"></div>
+    <div class="bottom"></div>
+    <div class="top">loading</div>
+  </div>
+
+  <script src="barcode.js?v=2"></script>
+
+  <script>
+    let exitButton;
+    let idleTimestamp = 0;
+    let idleTimeout = 60000;
+
+    let keyInput = "";
+    let out, winSound;
+    let success;
+
+    let sizeRef, uiOffset;
+    let uiColor = "#000088";
+
+    let tvs = [];
+
+    let tvw, tvh;
+
+    let gameRound;
+    let roundIndex = 0;
+
+    let lose = false;
+    let onSound, offSound;
+
+    function preload() {
+      font = loadFont("assets/Nunito-Bold.ttf");
+      // font = loadFont("assets/Amarante-Regular.ttf");
+      out = loadSound("assets/whoosh.mp3");
+      winSound = loadSound("assets/sparkle.wav");
+      onSound = loadSound("assets/tvon.wav");
+      offSound = loadSound("assets/tvoff.wav");
+    }
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+      sizeRef = calcSizeRef(width, height);
+      uiOffset = calcUiOffset(width, height);
+      tvw = sizeRef * 0.24;
+      tvh = sizeRef * 0.22;
+
+      exitButton = new ExitButton();
+      success = new FeedbackContainer("stars", 800);
+
+      textFont(font);
+
+      tvs.push(new TV(10));
+      tvs.push(new TV(11));
+      tvs.push(new TV(12));
+      tvs.push(new TV(13));
+      tvs.push(new TV(14));
+      tvs.push(new TV(15));
+
+      setTimeout(() => {
+        document.querySelector("#loading-screen").classList.add("loaded");
+      }, 500);
+
+      setTimeout(() => {
+        gameRound = setRound(1);
+        animateRoundOpening();
+      }, 1500);
+    }
+
+    function draw() {
+      if (millis() - idleTimestamp > idleTimeout) {
+        document.querySelector("#loading-screen").classList.add("exit");
+        setTimeout(() => {
+          window.location.href = "index.html";
+        }, 500);
+        idleTimestamp = millis();
+      }
+
+      background(255);
+
+      tvs[0].display(width * 0.5 - tvw * 1.31, height * 0.5 + tvh, tvw, tvh);
+      tvs[1].display(width * 0.5 - tvw * 0.08, height * 0.5 + tvh, tvw, tvh);
+      tvs[2].display(width * 0.5 + tvw * 1.1, height * 0.5 + tvh, tvw, tvh);
+      tvs[3].display(width * 0.5 - tvw * 0.66, height * 0.5, tvw, tvh);
+      tvs[4].display(width * 0.5 + tvw * 0.55, height * 0.5, tvw, tvh);
+      tvs[5].display(width * 0.5 - tvw * 0.13, height * 0.5 - tvh, tvw, tvh);
+
+      push();
+      if (width < height) {
+        exitButton.display("horizontal", width / 2, height * 0.02, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+      } else {
+        exitButton.display("vertical", sizeRef * 0.025, sizeRef * 0.08, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+      }
+      pop();
+
+      success.display(width / 2, height / 2, sizeRef * 0.04, uiColor);
+    }
+
+    function setRound(n) {
+      let arr = [];
+      for (let i = 0; i < 6; i++) {
+        arr.push(i);
+      }
+      arr.sort(() => random() - 0.5);
+      let newArr = arr.filter((o, i) => (i < n));
+      return newArr;
+    }
+
+    function animateRoundOpening() {
+      for (let i = 0; i < gameRound.length; i++) {
+        setTimeout(() => {
+          if (!lose) {
+            tvs[gameRound[i]].trigger();
+          }
+        }, (i + 1) * 500);
+      }
+    }
+
+    function checkGame(v) {
+      if (gameRound.length > 0) {
+        if (gameRound[roundIndex] === v) {
+          if (roundIndex === gameRound.length - 1) {
+            if (gameRound.length === 6) {
+              // win
+              console.log("win");
+              success.trigger(winSound);
+
+              setTimeout(() => {
+                out.play();
+                document.querySelector("#loading-screen").classList.add("exit");
+                setTimeout(() => {
+                  window.location.href = "index.html";
+                }, 500);
+              }, 4000);
+            } else {
+              gameRound = setRound(gameRound.length + 1);
+              roundIndex = 0;
+              animateRoundOpening();
+            }
+          } else {
+            roundIndex++;
+          }
+        } else {
+          // lose
+          console.log("lose");
+          lose = true;
+          for (let i = 0; i < 6; i++) {
+            tvs[i].turnOff();
+          }
+
+          setTimeout(() => {
+            out.play();
+            document.querySelector("#loading-screen").classList.add("exit");
+            setTimeout(() => {
+              window.location.href = "index.html";
+            }, 500);
+          }, 2000);
+        }
+      } else {
+
+      }
+    }
+
+    class TV {
+      constructor(id) {
+        this.id = id;
+        this.code = generateCode(this.id);
+        this.code.unshift(8);
+        this.code.push(8);
+        this.interval = 100;
+        this.timestamp = -this.interval;
+        this.on = false;
+      }
+
+      trigger() {
+        this.timestamp = millis();
+        this.on = !this.on;
+        if (this.on) {
+          onSound.play();
+        } else {
+          offSound.play();
+        }
+      }
+
+      turnOff() {
+        this.timestamp = millis();
+        this.on = false;
+      }
+
+      display(x, y, w, h) {
+        let unit = (w * 0.85) / this.code.reduce((a, b) => a + b, 0);
+        push();
+        translate(x, y);
+        stroke(uiColor);
+        fill(255);
+        strokeWeight(sizeRef * 0.008);
+        rectMode(CENTER);
+        rect(0, 0, w, h, w * 0.05, w * 0.05, w * 0.02, w * 0.02);
+
+        rectMode(CORNER);
+
+        if (this.on) {
+          let bars = 1;
+          for (let j = 0; j < bars; j++) {
+            let lh = (h - w * 0.2) * (1 / bars);
+            let ly = -h * 0.4 + j * lh;
+            let x = 0;
+            for (let i = 0; i < this.code.length; i++) {
+              if ((i + j + frameCount) % 2 === 0) {
+                fill(uiColor);
+              } else {
+                fill(255);
+              }
+              noStroke();
+              rect(-w * 0.425 + x, ly, this.code[i] * unit, lh);
+              x += this.code[i] * unit;
+            }
+          }
+          stroke(uiColor);
+          line(w * 0.40, h * 0.5 - w * 0.06, w * 0.38, h * 0.5 - w * 0.06);
+        }
+
+        rectMode(CENTER);
+        stroke(uiColor);
+        if (millis() - this.timestamp < this.interval) {
+          if (this.on) {
+            let t = (millis() - this.timestamp) / this.interval;
+            let ht = pow(t, 0.5) * (h - w * 0.2);
+            fill(uiColor);
+            rect(0, -w * 0.02 - ht * 0.5, w * 0.83, h - w * 0.2 - ht, w * 0.04);
+            rect(0, -w * 0.02 + ht * 0.5, w * 0.83, h - w * 0.2 - ht, w * 0.04);
+          } else {
+            let t = (millis() - this.timestamp) / this.interval;
+            let ht = pow(1 - t, 0.5) * (h - w * 0.2);
+            fill(uiColor);
+            rect(0, -w * 0.02 - ht * 0.5, w * 0.83, h - w * 0.2 - ht, w * 0.04);
+            rect(0, -w * 0.02 + ht * 0.5, w * 0.83, h - w * 0.2 - ht, w * 0.04);
+          }
+        } else if (this.on) {
+          noFill();
+          rect(0, -w * 0.02, w * 0.83, h - w * 0.2, w * 0.04);
+        } else {
+          fill(uiColor);
+          rect(0, -w * 0.02, w * 0.83, h - w * 0.2, w * 0.04);
+        }
+
+        noFill();
+        rect(0, -w * 0.02, w * 0.87, h - w * 0.18, w * 0.02);
+        rect(0, -w * 0.02, w * 0.87, h - w * 0.18, w * 0.00);
+        pop();
+      }
+    }
+
+
+    function keyPressed() {
+      idleTimestamp = millis();
+      if (key === "Enter") {
+        if (keyInput.length >= 2) {
+          keyInput = extractLastTwoCharacters(keyInput);
+          console.log(`SCANNED ${keyInput}`);
+
+          let keyValue = +keyInput;
+          if (keyValue >= 10 && keyValue < 16) {
+            tvs[keyValue - 10].trigger();
+            checkGame(keyValue - 10);
+          }
+
+          if (keyInput === "99") {
+            exitButton.btn.clickAnim.trigger();
+            out.play();
+            document.querySelector("#loading-screen").classList.add("exit");
+            setTimeout(() => {
+              window.location.href = "index.html";
+            }, 500);
+          }
+        }
+
+        keyInput = "";
+      } else {
+        keyInput += key;
+      }
+    }
+
+  </script>
+</body>
+
+</html>

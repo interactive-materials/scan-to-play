@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <script src="lib/p5.js"></script>
+  <script src="lib/p5.sound.js"></script>
+  <link rel="stylesheet" type="text/css" href="style.css?v=2" />
+  <meta charset="utf-8" />
+</head>
+
+<body>
+  <main></main>
+  <div id="loading-screen">
+    <div class="left"></div>
+    <div class="right"></div>
+    <div class="bottom"></div>
+    <div class="top">loading</div>
+  </div>
+
+  <script src="barcode.js?v=2"></script>
+
+  <script>
+    let exitButton;
+    let idleTimestamp = 0;
+    let idleTimeout = 60000;
+
+    let cards = [];
+    let cardCount = 10;
+    let sfx = [];
+    let keyInput = "";
+
+    const CARD_ANGLE = 0.08;
+    const FLIP_SPEED = 0.05;
+
+    let flippingCount = 0;
+    let openCount = 0;
+    let matchCount = 0;
+
+    let timestamp = 0;
+    let exiting = false;
+    let out;
+
+    let winSound;
+    let success;
+
+    let sizeRef, uiOffset;
+    let uiColor = "#000088";
+
+    function preload() {
+      font = loadFont("assets/Nunito-Bold.ttf");
+      // font = loadFont("assets/Amarante-Regular.ttf");
+      for (let i = 0; i < cardCount; i++) {
+        sfx.push(loadSound(`assets/flip.mp3`));
+      }
+      out = loadSound("assets/whoosh.mp3");
+      winSound = loadSound("assets/sparkle.wav");
+    }
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight, WEBGL);
+      sizeRef = calcSizeRef(width, height);
+      uiOffset = calcUiOffset(width, height);
+
+      exitButton = new ExitButton();
+
+      success = new FeedbackContainer("stars", 800);
+
+      textFont(font);
+      textSize(round(sizeRef * 0.07));
+      textAlign(CENTER, CENTER);
+
+      ortho();
+
+      const startId = ceil(random(1, 50));
+
+      const ids = [];
+      for (let i = 0; i < cardCount; i++) {
+        ids.push(floor(i / 2) + 1);
+      }
+      ids.sort((a, b) => random() - random());
+
+      const cw = width > height ? sizeRef * 0.12 : sizeRef * 0.14;
+      const ch = width > height ? sizeRef * 0.156 : sizeRef * 0.182;
+      const bufferX = sizeRef * 0.06;
+      const bufferY = sizeRef * 0.05;
+      for (let i = 0; i < cardCount; i++) {
+        if (width > height) {
+          const half = cardCount * 0.5;
+          const yi = floor(i / half);
+          const xi = i % half;
+
+          const offsetX = (cw * (half - 1) + bufferX * (half - 1)) * 0.5;
+          const offsetY = ch * 0.5 + bufferY * 0.5;
+
+          cards.push(
+            new Card(
+              ids[i],
+              startId + i,
+              -offsetX + xi * (cw + bufferX),
+              -offsetY + yi * (ch + bufferY),
+              cw,
+              ch,
+              sfx[i],
+            )
+          );
+        } else {
+          const third = cardCount / 3;
+          const yi = floor(i / third);
+          const xi = i % third;
+
+          const offsetX = (cw * (third - 0.5) + bufferX * (third)) * 0.5;
+          const offsetY = ch * 0.5 + bufferY * 0.5;
+
+          cards.push(
+            new Card(
+              ids[i],
+              startId + i,
+              -offsetX + xi * (cw + bufferX),
+              -offsetY + yi * (ch + bufferY),
+              cw,
+              ch,
+              sfx[i],
+            )
+          );
+        }
+      }
+
+      for (let i = 0; i < cardCount / 2; i++) {
+        const filCard = cards.filter((c) => c.id === i + 1);
+        drawSameCardFaces(
+          filCard.map((card) => card.face),
+          i + 1
+        );
+      }
+      setTimeout(() => {
+        document.querySelector("#loading-screen").classList.add("loaded");
+      }, 500);
+    }
+
+    function draw() {
+      if (millis() - idleTimestamp > idleTimeout) {
+        document.querySelector("#loading-screen").classList.add("exit");
+        setTimeout(() => {
+          window.location.href = "index.html";
+        }, 500);
+        idleTimestamp = millis();
+      }
+
+      background(255);
+
+      push();
+      if (width < height) {
+        exitButton.display("horizontal", 0, height * -0.48, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+      } else {
+        exitButton.display("vertical", width * -0.5 + sizeRef * 0.025, height * -0.5 + sizeRef * 0.08, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+      }
+      pop();
+
+      cards.forEach((c) => {
+        c.update();
+      });
+
+      checkFlips();
+
+      if (matchCount < cardCount) {
+        timestamp = millis();
+      }
+
+      cards.forEach((c) => {
+        c.display();
+      });
+
+      fill(uiColor);
+
+      const minutes = String(floor(timestamp / 60000 % 60)).padStart(2, "0");
+      const seconds = String(floor(timestamp / 1000 % 60)).padStart(2, "0");
+      text(`${minutes}:${seconds}`, 0, -height / 2 + height * 0.05 + uiOffset.y);
+
+      success.display(0, 0, sizeRef * 0.04, uiColor);
+    }
+
+    function checkFlips() {
+      const flippingCards = cards.filter((c) => (c.flipping));
+      flippingCount = flippingCards.length;
+      const openCards = cards.filter((c) => (!c.flipping && c.flipVal === 0 && !c.matched));
+      openCount = openCards.length;
+
+      if (openCount >= 2) {
+        let idCheck;
+        let same = true;
+        openCards.forEach((c) => {
+          if (idCheck) {
+            if (c.id !== idCheck) {
+              same = false;
+            }
+          } else {
+            idCheck = c.id;
+          }
+        });
+
+        if (same) {
+          openCards.forEach((c) => {
+            c.matched = true;
+          });
+        } else {
+          openCards.forEach((c) => {
+            c.flip();
+          });
+        }
+      }
+
+      const matchedCards = cards.filter((c) => (c.matched));
+      matchCount = matchedCards.length;
+      if (matchCount === cardCount && !exiting) {
+        success.trigger(winSound);
+        exiting = true;
+        setTimeout(() => {
+          out.play();
+          document.querySelector("#loading-screen").classList.add("exit");
+          setTimeout(() => {
+            window.location.href = "index.html";
+          }, 500);
+        }, 4000);
+      }
+    }
+
+    function keyPressed() {
+      idleTimestamp = millis();
+      if (key === "Enter") {
+        keyInput = extractLastTwoCharacters(keyInput);
+        console.log(`SCANNED ${keyInput}`);
+
+        const cardScanned = cards.filter((c) => c.code === +keyInput);
+        if (cardScanned.length > 0 && flippingCount + openCount < 2) {
+          cardScanned[0].flip();
+        } else if (keyInput === "99") {
+          exitButton.btn.clickAnim.trigger();
+          out.play();
+          document.querySelector("#loading-screen").classList.add("exit");
+          setTimeout(() => {
+            window.location.href = "index.html";
+          }, 500);
+        }
+
+        keyInput = "";
+      } else {
+        keyInput += key;
+      }
+    }
+
+    class Card {
+      constructor(_id, _code, _x, _y, _sizeW, _sizeH, _sfx) {
+        this.id = _id;
+        this.code = _code;
+        this.barcode = generateCode(this.code);
+
+        this.x = _x;
+        this.y = _y;
+        this.w = _sizeW;
+        this.h = _sizeH;
+        this.targetRotation = cos(random(0, PI)) * CARD_ANGLE;
+        this.rotation = this.targetRotation;
+
+        this.flipTarget = 1;
+        this.flipVal = 1;
+        this.flipDir = 0;
+        this.flipping = false;
+
+        this.sfx = _sfx;
+
+        this.matched = false;
+
+        this.face = createGraphics(this.w, this.h);
+        this.back = createGraphics(this.w, this.h);
+        this.generateBack(
+          random(1.2, 1.5),
+          this.w * 0.07,
+          random(0, HALF_PI),
+          random()
+        );
+      }
+
+      generateBack(_period, _amp, _phase, _flip) {
+        let bg = createGraphics(this.w * 2, this.h);
+        const barcodeWidth = this.barcode.reduce((a, b) => a + b, 0);
+        const scaleWidth = ((this.w - _amp) / barcodeWidth);
+        const offsetX = bg.width * 0.5 - 0.5 * (barcodeWidth * scaleWidth + _amp);
+
+        for (let i = 0; i < this.h; i++) {
+          let dir = _flip < 0.5 ? 1 : -1;
+          let currX =
+            0.5 * bg.width -
+            offsetX +
+            dir * _amp * cos(_phase + ((i * TWO_PI) / this.h) * _period);
+          // currX = round(currX);
+          for (let j = 0; j < this.barcode.length; j++) {
+            if (j % 2 === 0) {
+              bg.fill(uiColor);
+            } else {
+              bg.noFill();
+            }
+            bg.noStroke();
+            bg.rect(currX, i, this.barcode[j] * scaleWidth, 1);
+            currX += this.barcode[j] * scaleWidth;
+          }
+        }
+
+        this.back.background(255);
+        this.back.imageMode(CENTER);
+        this.back.image(bg, this.w / 2, this.h / 2);
+        this.back.image(bg, this.w * -0.51, this.h / 2);
+        this.back.image(bg, this.w * 1.51, this.h / 2);
+      }
+
+      flip() {
+        this.flipTarget = this.flipTarget === 1 ? 0 : 1;
+        this.flipDir = this.flipTarget === 1 ? 1 : -1;
+        this.flipping = true;
+        this.targetRotation = cos(random(0, PI)) * CARD_ANGLE;
+        this.rotation = this.targetRotation;
+        this.sfx.play();
+      }
+
+      update() {
+
+        if (this.flipping) {
+          this.flipVal += this.flipDir * FLIP_SPEED;
+          if (this.flipTarget === 1) {
+            if (this.flipVal >= this.flipTarget) {
+              this.flipping = false;
+              this.flipVal = 1;
+            }
+          } else {
+            if (this.flipVal <= this.flipTarget) {
+              this.flipping = false;
+              this.flipVal = 0;
+            }
+          }
+        } else {
+        }
+      }
+
+      display() {
+        push();
+        translate(this.x, this.y);
+        rotate(this.rotation);
+        rotate(PI * this.flipVal, createVector(0, 1));
+        imageMode(CENTER);
+        if (this.flipVal > 0.5) {
+          image(this.back, 0, 0);
+        } else {
+          image(this.face, 0, 0);
+        }
+        rectMode(CENTER);
+        const strokeW = round(this.w * 0.04);
+        strokeWeight(strokeW);
+        stroke(uiColor);
+        noFill();
+        rect(0, 0, this.w + strokeW * 2, this.h + strokeW * 2, this.w * 0.05);
+        pop();
+      }
+    }
+
+    function drawSameCardFaces(ctxArray, id) {
+      let face = createGraphics(ctxArray[0].width, ctxArray[0].height);
+      generateCardFace(face, id);
+      ctxArray.forEach((c) => {
+        c.imageMode(CORNER);
+        c.image(face, 0, 0);
+      });
+    }
+
+    function generateCardFace(ctx, count) {
+      let ptArray = [];
+      const size = ctx.width * 0.25;
+      for (let i = 0; i < count; i++) {
+        let collide = true;
+        while (collide) {
+          let x = random(0, 1);
+          let y = random(0, 1);
+          x = random() < 0.5 ? -x * x : x * x;
+          y = random() < 0.5 ? -y * y : y * y;
+          x = ctx.width * 0.5 + x * (ctx.width * 0.5 - size);
+          y = ctx.height * 0.5 + y * (ctx.height * 0.5 - size);
+          collide = false;
+          for (let j = 0; j < ptArray.length; j++) {
+            const x2 = ptArray[j].x;
+            const y2 = ptArray[j].y;
+            const d2 = sq(x - x2) + sq(y - y2);
+            if (d2 < size * size) {
+              collide = true;
+              break;
+            }
+          }
+          if (!collide) {
+            ptArray.push(createVector(x, y));
+          }
+        }
+      }
+
+      ctx.background(255);
+      ptArray.forEach((p) => {
+        ctx.fill(uiColor);
+        ctx.noStroke();
+        ctx.circle(p.x, p.y, size * 0.9);
+      });
+    }
+  </script>
+</body>
+
+</html>

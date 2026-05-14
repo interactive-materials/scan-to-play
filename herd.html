@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <script src="lib/p5.js"></script>
+  <script src="lib/p5.sound.js"></script>
+  <link rel="stylesheet" type="text/css" href="style.css?v=2" />
+  <meta charset="utf-8" />
+</head>
+
+<body>
+  <main></main>
+  <div id="loading-screen">
+    <div class="left"></div>
+    <div class="right"></div>
+    <div class="bottom"></div>
+    <div class="top">loading</div>
+  </div>
+
+  <script src="barcode.js?v=2"></script>
+
+  <script>
+    let exitButton;
+    let idleTimestamp = 0;
+    let idleTimeout = 60000;
+
+    let keyInput = "";
+    let out, winSound;
+    let success;
+
+    let sizeRef, uiOffset;
+    let uiColor = "#000088";
+
+    let zebras = [];
+    let zebraCount = 8;
+    let zebraImg = [];
+    let zebraSfx = [];
+
+    let exiting = false;
+
+    function preload() {
+      font = loadFont("assets/Nunito-Bold.ttf");
+      // font = loadFont("assets/Amarante-Regular.ttf");
+      out = loadSound("assets/whoosh.mp3");
+      winSound = loadSound("assets/sparkle.wav");
+      for (let i = 0; i < zebraCount; i++) {
+        zebraImg.push(loadImage(`assets/zebras/zebra${i + 10}.png`));
+        zebraSfx.push(loadSound(`assets/clop.wav`));
+      }
+    }
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+      sizeRef = calcSizeRef(width, height);
+      uiOffset = calcUiOffset(width, height);
+      exitButton = new ExitButton();
+      success = new FeedbackContainer("stars", 800);
+      textFont(font);
+
+      const gap = sizeRef / (zebraCount);
+      for (let i = 0; i < zebraCount; i++) {
+        const id = `${i + 10}`;
+        const x = sizeRef * 0.2 + uiOffset.x + random(sizeRef * 0.6);
+        const y = uiOffset.y + gap * i + random(gap * 0.3, gap * 0.7);
+        const dir = random() > 0.5 ? 1 : -1;
+        zebras.push(new Zebra(id, x, y, sizeRef * 0.24, dir * sizeRef * 0.20, 1400, zebraImg[i], zebraSfx[i]));
+      }
+
+      setTimeout(() => {
+        document.querySelector("#loading-screen").classList.add("loaded");
+      }, 500);
+    }
+
+    function draw() {
+      if (millis() - idleTimestamp > idleTimeout) {
+        document.querySelector("#loading-screen").classList.add("exit");
+        setTimeout(() => {
+          window.location.href = "index.html";
+        }, 500);
+        idleTimestamp = millis();
+      }
+
+      background(255);
+
+      push();
+      if (width < height) {
+        exitButton.display("horizontal", width / 2, height * 0.02, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+      } else {
+        exitButton.display("vertical", sizeRef * 0.025, sizeRef * 0.08, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+      }
+      pop();
+
+      zebras.forEach(z => {
+        z.update();
+        z.display();
+      });
+
+      let mean = zebras.reduce((a, b) => a + b.x, 0) / zebras.length;
+      let std = sqrt(zebras.reduce((a, b) => a + sq(b.x - mean), 0) / zebras.length)
+      let movingCount = zebras.filter(z => z.moving).length;
+      let outCount = 0;
+      zebras.forEach((z, i) => {
+        outCount += z.x < 0 || z.x > width ? 1 : 0;
+      });
+
+      let checkSuccess = false;
+      if (outCount === zebras.length || (std < sizeRef * 0.015 && movingCount === 0)) {
+        checkSuccess = true;
+      }
+
+      if (checkSuccess && !exiting) {
+        success.trigger(winSound);
+        exiting = true;
+        setTimeout(() => {
+          out.play();
+          document.querySelector("#loading-screen").classList.add("exit");
+          setTimeout(() => {
+            window.location.href = "index.html";
+          }, 500);
+        }, 4000);
+      }
+
+      success.display(width / 2, height / 2, sizeRef * 0.04, uiColor);
+    }
+
+    class Zebra {
+      constructor(id, x, y, size, speed, interval, img, sfx) {
+        this.id = id;
+        this.x = x;
+        this.y = y;
+        this.size = size;
+        this.speed = speed;
+        this.ox = 0;
+        this.timestamp = 0;
+        this.interval = interval;
+        this.moving = false;
+        this.pg = createGraphics(size, size / img.width * img.height);
+        this.sfx = sfx;
+
+        this.pg.image(img, 0, 0, this.pg.width, this.pg.height);
+        this.pg.loadPixels();
+        const c = color(uiColor);
+        const r = red(c);
+        const g = green(c);
+        const b = blue(c);
+        for (let i = 0; i < this.pg.pixels.length; i += 4) {
+          const value = (this.pg.pixels[i] + this.pg.pixels[i + 1] + this.pg.pixels[i + 2]) / 3;
+          this.pg.pixels[i] = floor(map(value / 255, 0, 1, 255, r));
+          this.pg.pixels[i + 1] = floor(map(value / 255, 0, 1, 255, g));
+          this.pg.pixels[i + 2] = floor(map(value / 255, 0, 1, 255, b));
+        }
+        this.pg.updatePixels();
+      }
+
+      move() {
+        this.speed *= -1;
+        this.timestamp = millis();
+        this.moving = true;
+        this.ox = this.x;
+        if (this.sfx.isPlaying()) {
+          this.sfx.stop();
+        }
+        this.sfx.play();
+      }
+
+      update() {
+        if (this.moving && (this.x < this.size * 0.3 || this.x > width - this.size * 0.3)) {
+
+        } else if (millis() - this.timestamp > this.interval) {
+          this.moving = false;
+        }
+        if (this.moving) {
+          this.x = this.ox + this.speed * (millis() - this.timestamp) / this.interval;
+        }
+      }
+
+      display() {
+        push();
+        imageMode(CENTER);
+        translate(this.x, this.y);
+        if (this.speed < 0) {
+          scale(-1, 1);
+        }
+        image(this.pg, 0, 0);
+        pop();
+      }
+    }
+
+    function keyPressed() {
+      idleTimestamp = millis();
+      if (key === "Enter") {
+        if (keyInput.length >= 2) {
+          keyInput = extractLastTwoCharacters(keyInput);
+          console.log(`SCANNED ${keyInput}`);
+
+          if (+keyInput >= 10 && +keyInput < 10 + zebraCount) {
+            zebras[keyInput - 10].move();
+          } else if (keyInput === "99") {
+            exitButton.btn.clickAnim.trigger();
+            out.play();
+            document.querySelector("#loading-screen").classList.add("exit");
+            setTimeout(() => {
+              window.location.href = "index.html";
+            }, 500);
+          }
+        }
+
+        keyInput = "";
+      } else {
+        keyInput += key;
+      }
+    }
+
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <script src="lib/p5.js"></script>
+  <script src="lib/p5.sound.js"></script>
+  <link rel="stylesheet" type="text/css" href="style.css?v=2" />
+  <meta charset="utf-8" />
+</head>
+
+<body>
+  <main></main>
+  <div id="loading-screen">
+    <div class="left"></div>
+    <div class="right"></div>
+    <div class="bottom"></div>
+    <div class="top">loading</div>
+  </div>
+
+  <script src="barcode.js?v=2"></script>
+
+  <script>
+    let exitButton;
+    let idleTimestamp = 0;
+    let idleTimeout = 60000;
+
+    let keyInput = "";
+    let out, winSound, ringSound;
+    let success;
+
+    let sizeRef, uiOffset;
+    let uiColor = "#000088";
+
+    let fence1;
+    let randomT;
+    let triggered = false;
+    let exit = false;
+    let timestamp = 0;
+    let exitTimestamp = 0;
+
+    let lose = false;
+
+    function preload() {
+      font = loadFont("assets/Nunito-Bold.ttf");
+      // font = loadFont("assets/Amarante-Regular.ttf");
+      out = loadSound("assets/whoosh.mp3");
+      winSound = loadSound("assets/sparkle.wav");
+      ringSound = loadSound("assets/alarm.wav");
+    }
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+      sizeRef = calcSizeRef(width, height);
+      uiOffset = calcUiOffset(width, height);
+      exitButton = new ExitButton();
+      randomT = random(-0.6, 0.8);
+      console.log(`Random Time: ${randomT.toFixed(3)}`);
+
+      textFont(font);
+
+      fence1 = new Fence(22);
+
+      setTimeout(() => {
+        document.querySelector("#loading-screen").classList.add("loaded");
+      }, 500);
+    }
+
+    function draw() {
+      // if (millis() - idleTimestamp > idleTimeout) {
+      //   document.querySelector("#loading-screen").classList.add("exit");
+      //   setTimeout(() => {
+      //     window.location.href = "index.html";
+      //   }, 500);
+      //   idleTimestamp = millis();
+      // }
+
+      background(255);
+
+      let t = !exit ? (millis() * 0.0001) - 1 : (exitTimestamp * 0.0001) - 1;
+      t = constrain(t, -1, 1);
+
+      if (t > randomT && !triggered) {
+        ringSound.play();
+        triggered = true;
+        timestamp = millis();
+      }
+
+      drawWindow(t);
+      drawRightCabinet(width * 0.5 + sizeRef * 0.30, height * 0.6 - sizeRef * 0.15, sizeRef * 0.25, sizeRef * 0.15, t);
+      drawLeftCabinet(width * 0.5 - sizeRef * 0.55, height * 0.6 - sizeRef * 0.15, sizeRef * 0.25, sizeRef * 0.15);
+      let heightScale = (height * 0.4) / (sizeRef * 0.40);
+      fence1.display(-t, width * 0.5, height * 0.6, sizeRef * 0.50, sizeRef * 0.40, 1.50, heightScale);
+
+      if (triggered) {
+        let dt = exit ? (exitTimestamp - timestamp) / 1000 : (millis() - timestamp) / 1000;
+        if (exit) {
+          textSize(sizeRef * 0.07);
+          fill(uiColor);
+          textAlign(CENTER, CENTER);
+          text(`+${dt.toFixed(3)}`, width / 2, height / 2 - sizeRef * 0.35);
+        } else if (dt >= 10 && !lose) {
+          lose = true;
+          out.play();
+          document.querySelector("#loading-screen").classList.add("exit");
+          setTimeout(() => {
+            window.location.href = "index.html";
+          }, 500);
+        }
+      }
+
+      push();
+      if (width < height) {
+        exitButton.display("horizontal", width / 2, height * 0.02, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+      } else {
+        exitButton.display("vertical", sizeRef * 0.025, sizeRef * 0.08, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+      }
+      pop();
+    }
+
+    function drawWindow(t) {
+      let w = sizeRef * 0.50;
+      let h = sizeRef * 0.35;
+
+      push();
+      translate(width / 2, height * 0.6 - sizeRef * 0.18);
+
+      // sun
+      let x = t * (w + sizeRef * 0.11) * 0.5;
+      strokeWeight(sizeRef * 0.01);
+      stroke(uiColor);
+      noFill();
+      circle(x, -sizeRef * 0.18 + sizeRef * 0.10 * pow(t, 2), sizeRef * 0.10);
+
+      // clear excess sun
+      noStroke();
+      fill(255);
+      rectMode(CORNER);
+      rect(-width / 2, -h * 0.5, (width - w) * 0.5, h);
+      rect(width / 2 - (width - w) * 0.5, -h * 0.5, (width - w) * 0.5, h);
+      rect(-width / 2, -h, width, h * 0.5);
+
+      // window frame
+      rectMode(CENTER);
+      let sw = sizeRef * 0.01;
+      strokeWeight(sw);
+      stroke(uiColor);
+      noFill();
+      rect(0, 0, w, h);
+      line(-w / 2, h * 0.1, w / 2, h * 0.1);
+      line(-width, h * 0.5, width, h * 0.5);
+      pop();
+    }
+
+    function drawRightCabinet(x, y, w, h, t) {
+      let sw = sizeRef * 0.005;
+      let cs = sizeRef * 0.025;
+      let vibrationOffset = (millis() - timestamp) * 0.001;
+      let offsetX = triggered && !exit ? random(-1 - vibrationOffset, 1 + vibrationOffset) : 0;
+      let offsetY = triggered && !exit ? random(-1 - vibrationOffset, 0) : 0;
+      push();
+      translate(x + sizeRef * 0.07 + offsetX, y - cs * 1.2 + offsetY);
+      rotate(0);
+      stroke(uiColor);
+      fill(255);
+      strokeWeight(sw * 1.5);
+      line(0, 0, -cs, cs * 1.2);
+      line(0, 0, cs, cs * 1.2);
+      strokeWeight(sw);
+      line(0, 0, 0, -cs * 1.2);
+      circle(0, 0, cs * 2);
+      let hr = map(t + 1, 0, 2, 8, 16);
+      let mi = map(hr % 1, 0, 1, 0, 60);
+      let hx = 0.5 * cs * cos(hr / 12 * TWO_PI - HALF_PI);
+      let hy = 0.5 * cs * sin(hr / 12 * TWO_PI - HALF_PI);
+      let mx = 0.7 * cs * cos(mi / 60 * TWO_PI - HALF_PI);
+      let my = 0.7 * cs * sin(mi / 60 * TWO_PI - HALF_PI);
+      line(0, 0, hx, hy);
+      line(0, 0, mx, my);
+      arc(-cs * 0.75, -cs * 0.75, cs * 1.0, cs * 1.0, PI * 0.7, PI * 1.8, CHORD);
+      arc(cs * 0.75, -cs * 0.75, cs * 1.0, cs * 1.0, PI * 1.2, PI * 0.3, CHORD);
+      pop();
+
+      sw = sizeRef * 0.0025;
+      push();
+      translate(x, y);
+      stroke(uiColor);
+      fill(255);
+      strokeWeight(sw);
+      rect(0, 0, w, sw * 8);
+      pop();
+    }
+
+    function drawLeftCabinet(x, y, w, h, t) {
+      let sw = sizeRef * 0.0025;
+      let ps = w * 0.2;
+
+      push();
+      translate(x + w * 0.65, y);
+      stroke(uiColor);
+      fill(255);
+      strokeWeight(sw);
+
+      for (let i = 0; i < 12; i++) {
+        let r0 = i % 2 === 0 ? HALF_PI * (0.55 - i * 0.02) : HALF_PI * -(0.55 - i * 0.02);
+        let x0 = i % 2 === 0 ? ps * (0.17 - i * 0.007) : ps * -(0.17 - i * 0.007);
+        push();
+        translate(x0, -ps * 0.9 - ps * (i * 0.09));
+        rotate(r0);
+        ellipse(0, 0, ps * (0.15 - i * 0.005), ps * (0.6 - i * 0.02));
+        pop();
+      }
+
+      pop();
+
+      push();
+      translate(x + w * 0.65, y);
+      stroke(uiColor);
+      fill(255);
+      strokeWeight(sw);
+      beginShape();
+      vertex(-ps * 0.4, 0);
+      vertex(ps * 0.4, 0);
+      vertex(ps * 0.5, -ps);
+      vertex(-ps * 0.5, -ps);
+      endShape(CLOSE);
+      pop();
+
+      push();
+      translate(x, y);
+      stroke(uiColor);
+      fill(255);
+      strokeWeight(sw);
+      rect(0, 0, w, sw * 8);
+      pop();
+    }
+
+    class Fence {
+      constructor(id) {
+        this.id = id;
+        this.code = generateCode(this.id);
+      }
+
+      display(t, x, y, sizeX, sizeY, scaleX, scaleY) {
+        let exitOffset = exit && triggered ? (millis() - exitTimestamp) * 0.0003 : 0;
+        exitOffset = constrain(exitOffset, 0, 1);
+
+        push();
+        let unit = sizeX / this.code.reduce((a, b) => a + b, 0);
+        translate(x - sizeX * 0.5, y);
+
+        let startTop = 0;
+        let startBot = 0;
+        let botSkew = t * sizeX - sizeX * (scaleX - 1) * 0.5;
+        let unitBot = unit * scaleX;
+        let topX = [startTop];
+        let bottomX = [startBot];
+        for (let i = 0; i < this.code.length; i++) {
+          topX.push(topX[i] + this.code[i] * unit);
+          bottomX.push(bottomX[i] + this.code[i] * unitBot);
+        }
+
+        noStroke();
+        fill(uiColor);
+        for (let i = 0; i < this.code.length; i++) {
+          if (i % 2 === 0) {
+            push();
+            let offsetA = sizeX * exitOffset;
+            offsetA = constrain(offsetA, 0, topX[i]);
+            let offsetB = sizeX * scaleX * exitOffset;
+            offsetB = constrain(offsetB, 0, bottomX[i]);
+            beginShape();
+            vertex(topX[i] - offsetA, 0);
+            vertex(topX[i + 1] - offsetA, 0);
+            vertex(bottomX[i + 1] - offsetB + botSkew, sizeY * scaleY);
+            vertex(bottomX[i] - offsetB + botSkew, sizeY * scaleY);
+            endShape(CLOSE);
+            pop();
+          }
+        }
+
+
+        let xOffset = 0, px = 0;
+        let sw = sizeX * 0.005;
+
+        stroke(uiColor);
+        strokeWeight(sw);
+        fill(255);
+        rectMode(CORNER);
+
+        rectMode(CENTER);
+        strokeWeight(sw * 3);
+        line(-sw * 2, -sizeY * 0.95, sizeX + sw * 2, -sizeY * 0.95);
+        for (let i = 0; i < this.code.length; i++) {
+          xOffset += this.code[i] * unit * 0.5;
+          if (i % 2 === 0) {
+            push();
+            let offset = sizeX * exitOffset;
+            offset = constrain(offset, 0, xOffset - this.code[0] * unit * 0.5);
+            stroke(uiColor);
+            fill(255);
+            strokeWeight(sw * 3);
+            line(px, -sizeY * 0.95, xOffset, -sizeY * 0.95);
+            strokeWeight(sw);
+            rect(xOffset - offset, -sizeY * 0.5, this.code[i] * unit, sizeY);
+            px = xOffset - offset;
+
+            if (i === this.code.length - 1) {
+              strokeWeight(sw * 3);
+              line(xOffset - offset, -sizeY * 0.95, xOffset + sw * 4, -sizeY * 0.95);
+            }
+            pop();
+          }
+          xOffset += this.code[i] * unit * 0.5;
+        }
+        pop();
+      }
+    }
+
+    function keyPressed() {
+      idleTimestamp = millis();
+      if (key === "Enter") {
+        if (keyInput.length >= 2) {
+          keyInput = extractLastTwoCharacters(keyInput);
+          console.log(`SCANNED ${keyInput}`);
+
+          if (keyInput === "22" && !exit) {
+            exit = true;
+            exitTimestamp = millis();
+            ringSound.stop();
+
+            setTimeout(() => {
+              out.play();
+              document.querySelector("#loading-screen").classList.add("exit");
+              setTimeout(() => {
+                window.location.href = "index.html";
+              }, 500);
+            }, 4000);
+
+          } else if (keyInput === "99") {
+            exitButton.btn.clickAnim.trigger();
+            out.play();
+            document.querySelector("#loading-screen").classList.add("exit");
+            setTimeout(() => {
+              window.location.href = "index.html";
+            }, 500);
+          }
+        }
+
+        keyInput = "";
+      } else {
+        keyInput += key;
+      }
+    }
+
+  </script>
+</body>
+
+</html>

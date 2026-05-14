@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <script src="lib/p5.js"></script>
+  <script src="lib/p5.sound.js"></script>
+  <link rel="stylesheet" type="text/css" href="style.css?v=2" />
+  <meta charset="utf-8" />
+</head>
+
+<body>
+  <main></main>
+  <div id="loading-screen">
+    <div class="left"></div>
+    <div class="right"></div>
+    <div class="bottom"></div>
+    <div class="top">loading</div>
+  </div>
+
+  <script src="barcode.js?v=2"></script>
+
+  <script>
+    let exitButton;
+    let idleTimestamp = 0;
+    let idleTimeout = 60000;
+
+    let cakeImage;
+    let cakeSize;
+
+    let keyInput = "";
+
+    const maxSlices = 30;
+    let slices = 5;
+    let perSlice = 5;
+
+    const codes = [];
+    const codeIds = [];
+
+    const saws = [];
+    let offsetAngle = 0;
+
+    let score = 0;
+    let scores = [];
+    let sawIndices, sawSizes;
+    let sfx = [];
+    let out;
+
+    let winSound;
+    let success;
+
+    let sizeRef, uiOffset;
+    let uiColor = "#000088";
+
+    function preload() {
+      font = loadFont("assets/Nunito-Bold.ttf");
+      // font = loadFont("assets/Amarante-Regular.ttf");
+      slices = round(random(3, 5));
+      for (let i = 0; i < slices; i++) {
+        sfx.push(loadSound(`assets/saw.mp3`));
+      }
+      out = loadSound("assets/whoosh.mp3");
+      winSound = loadSound("assets/sparkle.wav");
+    }
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+      sizeRef = calcSizeRef(width, height);
+      uiOffset = calcUiOffset(width, height);
+
+      exitButton = new ExitButton();
+      success = new FeedbackContainer("stars", 800);
+
+      textFont(font);
+      textSize(round(height * 0.07));
+      fill(uiColor);
+      textAlign(CENTER, CENTER);
+
+      perSlice = floor(maxSlices / slices);
+
+      cakeSize = sizeRef * 0.7;
+      cakeImage = createGraphics(cakeSize, cakeSize);
+
+      const randomStart = round(random(1, 20));
+      for (let i = 0; i < slices * perSlice; i++) {
+        codeIds.push(i + randomStart);
+        codes.push(generateCode(i + randomStart));
+      }
+
+      drawCake(cakeImage, slices, perSlice, 0.3);
+
+      setTimeout(() => {
+        document.querySelector("#loading-screen").classList.add("loaded");
+      }, 500);
+    }
+
+    function draw() {
+      if (millis() - idleTimestamp > idleTimeout) {
+        document.querySelector("#loading-screen").classList.add("exit");
+        setTimeout(() => {
+          window.location.href = "index.html";
+        }, 500);
+        idleTimestamp = millis();
+      }
+
+      background(255);
+
+      push();
+      if (width < height) {
+        exitButton.display("horizontal", width / 2, height * 0.02, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+      } else {
+        exitButton.display("vertical", sizeRef * 0.025, sizeRef * 0.08, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+      }
+      pop();
+      if (saws.length > 1) {
+        sawIndices = saws.map((s) => s.id);
+        sawIndices.sort((a, b) => a - b);
+        sawSizes = [];
+        for (let i = 0; i < sawIndices.length; i++) {
+          const size0 = sawIndices[i];
+          const size1 = sawIndices[(i + 1) % sawIndices.length];
+          const size =
+            size0 < size1 ? size1 - size0 : size1 + slices * perSlice - size0;
+          sawSizes.push(size);
+        }
+        scores = sawSizes.map((s) => {
+          let sc = s / perSlice;
+          sc = sc > 1 ? 2 - sc : sc;
+          sc = sc < 0 ? 0 : sc;
+          return pow(sc, 7 - slices);
+        });
+        // console.log(sawSizes, scores);
+        score = scores.reduce((a, b) => a + b, 0) / scores.length;
+      }
+
+      textSize(round(sizeRef * 0.07));
+      text(`saw into ${slices} parts`, width / 2, sizeRef * 0.1 + uiOffset.y);
+
+      push();
+      translate(width / 2, height / 2 + height * 0.05);
+      rotate(offsetAngle);
+      imageMode(CENTER);
+      image(cakeImage, 0, 0);
+      pop();
+
+      saws.forEach((s) => {
+        s.update();
+        s.display(offsetAngle);
+      });
+
+      if (saws.length < slices) {
+        offsetAngle = sin(millis() * 0.0008) * (2.5 * noise(frameCount * 0.004));
+      } else {
+        textSize(round(height * 0.05));
+        text(`${round(score * 100)}%`, width / 2, height / 2 + height * 0.045);
+        sawIndices.forEach((s, i) => {
+          const angleStart = s * TWO_PI / (slices * perSlice);
+          const angleMiddle = offsetAngle + angleStart + (sawSizes[i] / (slices * perSlice)) * PI;
+          const segmentScore = round((sawSizes[i] / perSlice) * 100);
+          push();
+          translate(width / 2, height / 2 + height * 0.05);
+          rotate(angleMiddle - PI * 0.5);
+          translate(0, cakeSize * 0.5 + height * 0.02);
+          rotate(PI);
+          noStroke();
+          textSize(20);
+          fill(uiColor);
+          text(`${segmentScore}%`, 0, 0);
+          pop();
+        });
+      }
+
+      success.display(width / 2, height / 2 + height * 0.05, width * 0.04, uiColor);
+    }
+
+    function drawCake(ctx, slices, perSlice, hole) {
+      ctx.clear();
+      ctx.translate(ctx.width / 2, ctx.height / 2);
+      ctx.noFill();
+      // ctx.strokeCap(SQUARE);
+      ctx.stroke(uiColor);
+
+      const angleGap = TWO_PI / (slices * perSlice);
+
+      for (let i = 0; i < slices * perSlice; i++) {
+        code = codes[i];
+        const codeLength = code.reduce((a, b) => a + b, 0);
+        const scaleWidth = floor((ctx.width * (1 - hole) * 0.5) / codeLength);
+
+        let radius =
+          ctx.width * 0.5 - code[0] * scaleWidth * 0.5 - floor(random(0, 30));
+        const angleStart = angleGap * i - angleGap * 0.5;
+
+        for (let j = 0; j < code.length; j++) {
+          if (j % 2 === 0) {
+            ctx.strokeWeight(code[j] * scaleWidth);
+            const randomOffset = random(-angleGap, angleGap) * 0.0;
+            ctx.arc(
+              0,
+              0,
+              radius * 2,
+              radius * 2,
+              angleStart + randomOffset,
+              angleStart + randomOffset + angleGap
+            );
+          }
+
+          if (j < code.length - 1) {
+            radius -= code[j] * scaleWidth * 0.5 + code[j + 1] * scaleWidth * 0.5;
+          }
+        }
+      }
+    }
+
+    function keyPressed() {
+      idleTimestamp = millis();
+      if (key === "Enter") {
+        console.log(`SCANNED ${keyInput}`);
+
+        const index = codeIds.findIndex((c) => c === +keyInput);
+
+        if (index >= 0 && saws.length < slices) {
+          const sameSaw = saws.filter((s) => s === s.id);
+          if (sameSaw.length === 0) {
+            const angle = (index * TWO_PI) / (slices * perSlice);
+            saws.push(
+              new Saw(
+                index,
+                angle,
+                width / 2,
+                height / 2 + height * 0.05,
+                sizeRef * 0.7 * 0.5,
+                sizeRef * 0.7 * 0.5 * 0.27,
+                1000
+              )
+            );
+            sfx[saws.length - 1].play();
+            if (saws.length === slices) {
+              sawIndices = saws.map((s) => s.id);
+              sawIndices.sort((a, b) => a - b);
+              sawSizes = [];
+              for (let i = 0; i < sawIndices.length; i++) {
+                const size0 = sawIndices[i];
+                const size1 = sawIndices[(i + 1) % sawIndices.length];
+                const size =
+                  size0 < size1 ? size1 - size0 : size1 + slices * perSlice - size0;
+                sawSizes.push(size);
+              }
+              scores = sawSizes.map((s) => {
+                let sc = s / perSlice;
+                sc = sc > 1 ? 2 - sc : sc;
+                sc = sc < 0 ? 0 : sc;
+                return pow(sc, 7 - slices);
+              });
+              // console.log(sawSizes, scores);
+              score = scores.reduce((a, b) => a + b, 0) / scores.length;
+              if (score > 0.99) {
+                success.trigger(winSound);
+              }
+              setTimeout(() => {
+                out.play();
+                document.querySelector("#loading-screen").classList.add("exit");
+                setTimeout(() => {
+                  window.location.href = "index.html";
+                }, 500);
+              }, 4000);
+            }
+          }
+        } else if (keyInput === "99") {
+          exitButton.btn.clickAnim.trigger();
+          out.play();
+          document.querySelector("#loading-screen").classList.add("exit");
+          setTimeout(() => {
+            window.location.href = "index.html";
+          }, 500);
+        }
+
+        keyInput = "";
+      } else {
+        keyInput += key;
+      }
+    }
+
+    class Saw {
+      constructor(_id, _angle, _x, _y, _len, _len2, _dur) {
+        this.id = _id;
+        this.angle = _angle;
+        this.center = createVector(_x, _y);
+        this.len = _len;
+        this.hole = _len2;
+        this.ratio = 0;
+        this.frame = 0;
+        this.duration = _dur;
+        this.timestamp = millis();
+      }
+
+      update() {
+        if (millis() - this.timestamp < this.duration) {
+          this.ratio = (millis() - this.timestamp) / this.duration;
+          this.frame = floor(abs((((this.ratio * 2.5) % 1) - 0.5) * 2) * 6);
+        } else {
+          this.ratio = 1;
+        }
+      }
+
+      display(oa) {
+        const lineX = (1 - this.ratio) * (this.len - this.hole) + this.hole;
+
+        push();
+        translate(this.center.x, this.center.y);
+        rotate(this.angle + oa);
+        noFill();
+        stroke(255);
+        strokeWeight(sizeRef * 0.01 + sizeRef * 0.005);
+        line(lineX, 0, this.len, 0);
+        stroke(uiColor);
+        strokeWeight(sizeRef * 0.01 - sizeRef * 0.003);
+        line(lineX, 0, this.len, 0);
+
+        if (this.ratio < 1) {
+          stroke(uiColor);
+          fill(255);
+          strokeWeight(sizeRef * 0.005);
+          beginShape();
+          vertex(lineX, 0);
+          for (let i = 0; i < this.frame; i++) {
+            vertex(lineX, -i * sizeRef * 0.01);
+            vertex(lineX - sizeRef * 0.005, -(i + 0.5) * sizeRef * 0.01);
+          }
+          vertex(lineX, -this.frame * sizeRef * 0.01);
+          vertex(lineX + sizeRef * 0.03, -this.frame * sizeRef * 0.01);
+          vertex(lineX + sizeRef * 0.03, 0);
+          endShape();
+        }
+        pop();
+      }
+    }
+  </script>
+</body>
+
+</html>

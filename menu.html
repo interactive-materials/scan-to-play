@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <script src="lib/p5.js"></script>
+  <script src="lib/p5.sound.js"></script>
+  <link rel="stylesheet" type="text/css" href="style.css?v=2" />
+  <meta charset="utf-8" />
+</head>
+
+<body>
+  <main></main>
+  <div id="loading-screen">
+    <div class="left"></div>
+    <div class="right"></div>
+    <div class="bottom"></div>
+    <div class="top">loading</div>
+  </div>
+
+  <script src="barcode.js?v=2"></script>
+
+  <script>
+    let hairButton, herdButton, treeButton, cardButton, timeButton, testButton;
+    let font;
+    let keyInput = "";
+    let idleTimestamp = 0;
+    let idleTimeout = 120000;
+
+    let sfx = [];
+    let out;
+
+    let sizeRef, uiOffset;
+    let uiColor = "#000088";
+
+    function preload() {
+      font = loadFont("assets/Nunito-Bold.ttf");
+      // font = loadFont("assets/Amarante-Regular.ttf");
+      sfx.push(loadSound("assets/glitch.wav"));
+      sfx.push(loadSound("assets/glitch.wav"));
+      sfx.push(loadSound("assets/glitch.wav"));
+      sfx.push(loadSound("assets/glitch.wav"));
+      sfx.push(loadSound("assets/glitch.wav"));
+      sfx.push(loadSound("assets/glitch.wav"));
+      out = loadSound("assets/whoosh.mp3");
+    }
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+      sizeRef = calcSizeRef(width, height);
+      uiOffset = calcUiOffset(width, height);
+      hairButton = new BarcodeButton(2, 7, 0.2, 1200, 500, 5000, 4, sfx[0], 0.05);
+      herdButton = new BarcodeButton(3, 7, 0.2, 1200, 500, 5000, 4, sfx[1], 0.05);
+      treeButton = new BarcodeButton(4, 7, 0.2, 1200, 500, 5000, 4, sfx[2], 0.05);
+      cardButton = new BarcodeButton(5, 7, 0.2, 1200, 500, 5000, 4, sfx[3], 0.05);
+      timeButton = new BarcodeButton(6, 7, 0.2, 1200, 500, 5000, 4, sfx[4], 0.05);
+      testButton = new BarcodeButton(7, 7, 0.2, 1200, 500, 5000, 4, sfx[4], 0.05);
+      // startButton = new BarcodeButton(1, 10, 0.5, 1, 1, 1, 4);
+      textFont(font);
+      setTimeout(() => {
+        document.querySelector("#loading-screen").classList.add("loaded");
+      }, 200);
+    }
+
+    function draw() {
+      if (millis() - idleTimestamp > idleTimeout) {
+        document.querySelector("#loading-screen").classList.add("exit");
+        setTimeout(() => {
+          window.location.href = "index.html";
+        }, 500);
+        idleTimestamp = millis();
+      }
+
+      background(255);
+      translate(uiOffset.x, uiOffset.y);
+      textSize(round(sizeRef * 0.07));
+      fill(uiColor);
+      noStroke();
+      textAlign(CENTER, CENTER);
+      if (width < height) {
+        text("hair", sizeRef * 0.3, sizeRef * 0.1);
+        hairButton.display(sizeRef * 0.3, sizeRef * 0.2, sizeRef * 0.15, sizeRef * 0.08, uiColor);
+        text("card", sizeRef * 0.7, sizeRef * 0.1);
+        cardButton.display(sizeRef * 0.7, sizeRef * 0.2, sizeRef * 0.15, sizeRef * 0.08, uiColor);
+        text("tree", sizeRef * 0.3, sizeRef * 0.4);
+        treeButton.display(sizeRef * 0.3, sizeRef * 0.5, sizeRef * 0.15, sizeRef * 0.08, uiColor);
+        text("herd", sizeRef * 0.7, sizeRef * 0.4);
+        herdButton.display(sizeRef * 0.7, sizeRef * 0.5, sizeRef * 0.15, sizeRef * 0.08, uiColor);
+        text("time", sizeRef * 0.3, sizeRef * 0.7);
+        timeButton.display(sizeRef * 0.3, sizeRef * 0.8, sizeRef * 0.15, sizeRef * 0.08, uiColor);
+        text("says", sizeRef * 0.7, sizeRef * 0.7);
+        testButton.display(sizeRef * 0.7, sizeRef * 0.8, sizeRef * 0.15, sizeRef * 0.08, uiColor);
+      } else {
+        text("hair", sizeRef * 0.1, sizeRef * 0.3);
+        hairButton.display(sizeRef * 0.1, sizeRef * 0.4, sizeRef * 0.15, sizeRef * 0.08, uiColor);
+        text("card", sizeRef * 0.5, sizeRef * 0.3);
+        cardButton.display(sizeRef * 0.5, sizeRef * 0.4, sizeRef * 0.15, sizeRef * 0.08, uiColor);
+        text("tree", sizeRef * 0.9, sizeRef * 0.3);
+        treeButton.display(sizeRef * 0.9, sizeRef * 0.4, sizeRef * 0.15, sizeRef * 0.08, uiColor);
+        text("herd", sizeRef * 0.1, sizeRef * 0.6);
+        herdButton.display(sizeRef * 0.1, sizeRef * 0.7, sizeRef * 0.15, sizeRef * 0.08, uiColor);
+        text("time", sizeRef * 0.5, sizeRef * 0.6);
+        timeButton.display(sizeRef * 0.5, sizeRef * 0.7, sizeRef * 0.15, sizeRef * 0.08, uiColor);
+        text("says", sizeRef * 0.9, sizeRef * 0.6);
+        testButton.display(sizeRef * 0.9, sizeRef * 0.7, sizeRef * 0.15, sizeRef * 0.08, uiColor);
+      }
+    }
+
+    function keyPressed() {
+      idleTimestamp = millis();
+      if (key === "Enter") {
+        keyInput = extractLastTwoCharacters(keyInput);
+        console.log(`SCANNED ${keyInput}`);
+        switch (keyInput) {
+          case "02":
+            hairButton.clickAnim.trigger();
+            out.play();
+            document.querySelector("#loading-screen").classList.add("exit");
+            setTimeout(() => {
+              window.location.href = "hair.html";
+            }, 500);
+            break;
+          case "03":
+            herdButton.clickAnim.trigger();
+            out.play();
+            document.querySelector("#loading-screen").classList.add("exit");
+            setTimeout(() => {
+              window.location.href = "herd.html";
+            }, 500);
+            break;
+          case "04":
+            treeButton.clickAnim.trigger();
+            out.play();
+            document.querySelector("#loading-screen").classList.add("exit");
+            setTimeout(() => {
+              window.location.href = "tree.html";
+            }, 500);
+            break;
+          case "05":
+            cardButton.clickAnim.trigger();
+            out.play();
+            document.querySelector("#loading-screen").classList.add("exit");
+            setTimeout(() => {
+              window.location.href = "card.html";
+            }, 500);
+            break;
+          case "06":
+            timeButton.clickAnim.trigger();
+            out.play();
+            document.querySelector("#loading-screen").classList.add("exit");
+            setTimeout(() => {
+              window.location.href = "time.html";
+            }, 500);
+            break;
+          case "07":
+            testButton.clickAnim.trigger();
+            out.play();
+            document.querySelector("#loading-screen").classList.add("exit");
+            setTimeout(() => {
+              window.location.href = "test.html";
+            }, 500);
+            break;
+        }
+        keyInput = "";
+      } else {
+        keyInput += key;
+      }
+    }
+
+  </script>
+</body>
+
+</html>

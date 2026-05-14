@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <script src="lib/p5.js"></script>
+  <script src="lib/p5.sound.js"></script>
+  <link rel="stylesheet" type="text/css" href="style.css?v=2" />
+  <meta charset="utf-8" />
+</head>
+
+<body>
+  <main></main>
+  <div id="loading-screen">
+    <div class="left"></div>
+    <div class="right"></div>
+    <div class="bottom"></div>
+    <div class="top">loading</div>
+  </div>
+
+  <script src="barcode.js?v=2"></script>
+
+  <script>
+    let exitButton;
+    let idleTimestamp = 0;
+    let idleTimeout = 60000;
+
+    let hairCode = generateCode(50);
+
+    let keyInput = "";
+
+    let UIWidth, UIHeight;
+
+    let noiseValue = 0;
+
+    let font;
+    let sfx;
+
+    let photo;
+
+    let mode = "game";
+    let timestamp = 0;
+    const photoAnimDuration = 300;
+    let photoNoiseValue = 0;
+    let photoRotation = 0;
+    let score = 0;
+    let out;
+
+    let winSound;
+
+    let sizeRef, uiOffset;
+    let uiColor = "#000088";
+    let idealWidth = 1079, idealHeight = 832;
+
+    function preload() {
+      font = loadFont("assets/Nunito-Bold.ttf");
+      // font = loadFont("assets/Amarante-Regular.ttf");
+      sfx = loadSound("assets/snap.wav");
+      out = loadSound("assets/whoosh.mp3");
+      winSound = loadSound("assets/sparkle.wav");
+    }
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+      sizeRef = calcSizeRef(width, height);
+      uiOffset = calcUiOffset(width, height);
+      exitButton = new ExitButton();
+      UIHeight = idealHeight * 1.0;
+      UIWidth = idealHeight / 1.6;
+      textFont(font);
+      photo = createGraphics(UIWidth, UIWidth * 1.2);
+      setTimeout(() => {
+        document.querySelector("#loading-screen").classList.add("loaded");
+      }, 500);
+    }
+
+    function draw() {
+      if (millis() - idleTimestamp > idleTimeout) {
+        document.querySelector("#loading-screen").classList.add("exit");
+        setTimeout(() => {
+          window.location.href = "index.html";
+        }, 500);
+        idleTimestamp = millis();
+      }
+
+      background(255);
+
+      push();
+      if (width < height) {
+        exitButton.display("horizontal", width / 2, height * 0.02, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+      } else {
+        exitButton.display("vertical", sizeRef * 0.025, sizeRef * 0.08, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+      }
+      pop();
+
+      translate(uiOffset.x, uiOffset.y);
+      const frameX = sizeRef / 2;
+      const frameY = sizeRef * 0.8;
+
+      textSize(round(sizeRef * 0.08));
+      fill(uiColor);
+      textAlign(CENTER, CENTER);
+      text("take a photo", frameX, sizeRef * 0.15);
+
+      let scaleRatio = sizeRef / idealHeight;
+      scale(scaleRatio);
+      drawFrame(
+        frameX / scaleRatio,
+        frameY / scaleRatio,
+        UIWidth,
+        UIHeight,
+        UIWidth * 0.1,
+        round(UIWidth * 0.05),
+        uiColor,
+        "white"
+      );
+
+      drawFrame(
+        frameX / scaleRatio,
+        frameY / scaleRatio - UIHeight / 2 + UIWidth * 0.028,
+        UIWidth * 0.35,
+        UIWidth * 0.06,
+        UIWidth * 0.03,
+        1,
+        uiColor,
+        uiColor
+      );
+
+      noiseValue = 4 * (noise(0.03 * frameCount) - 0.5);
+      drawFace(this, sizeRef / 2 / scaleRatio, frameY * 0.90 / scaleRatio, UIWidth * 0.6, noiseValue);
+
+      if (mode === "photo") {
+        drawPhoto(sizeRef / 2 / scaleRatio, frameY * 0.6 / scaleRatio);
+      }
+    }
+
+    function drawPhoto(_x, _y) {
+      push();
+      const ratioVal = constrain((millis() - timestamp) / photoAnimDuration, 0, 1);
+      translate(_x, _y);
+      rotate(photoRotation + 2 * ratioVal * TWO_PI);
+      scale(0.25 + 0.75 * ratioVal);
+
+      drawFrame(
+        -2,
+        3,
+        UIWidth * 1.1,
+        UIWidth * 1.3,
+        UIWidth * 0.00,
+        15,
+        uiColor,
+        "white"
+      );
+
+      drawFrame(
+        0,
+        0,
+        UIWidth * 1.1,
+        UIWidth * 1.3,
+        UIWidth * 0.00,
+        5,
+        uiColor,
+        "white"
+      );
+
+      imageMode(CENTER);
+      image(photo, 0, 0);
+
+      drawFrame(
+        0,
+        -0.1 * photo.width,
+        photo.width,
+        photo.width,
+        0,
+        5,
+        uiColor,
+        "rgba(0, 0, 0, 0)"
+      );
+
+      text(`${score} / 100`, 0, UIWidth * 0.5);
+      pop();
+
+      const flashDuration = 250;
+      if ((millis() - timestamp) < flashDuration) {
+        const dt = (flashDuration - (millis() - timestamp)) / flashDuration;
+        fill(255, floor(pow(dt, 0.3) * 255));
+        noStroke();
+        rect(0, 0, width * 10, height * 10);
+      }
+    }
+
+    function drawFace(ctx, x, y, _size, _noise) {
+      ctx.push();
+      ctx.translate(x, y);
+
+      ctx.strokeWeight(round(0.03 * _size));
+      ctx.stroke(uiColor);
+      ctx.noFill();
+
+      const offsetEyeX = round(0.25 * _size);
+      const widthEye = round(0.13 * _size);
+      const heightEye = round(0.08 * _size);
+
+      ctx.arc(-offsetEyeX, 0, widthEye, heightEye, PI, 0);
+      ctx.arc(offsetEyeX, 0, widthEye, heightEye, PI, 0);
+
+      const facePoints = [
+        [round(0.43 * _size), round(-0.1 * _size)],
+        [round(0.4 * _size), round(0.3 * _size)],
+        [0, round(0.43 * _size)],
+      ];
+      ctx.beginShape();
+      ctx.curveVertex(-facePoints[0][0], facePoints[0][1]);
+      ctx.curveVertex(-facePoints[0][0], facePoints[0][1]);
+      ctx.curveVertex(-facePoints[1][0], facePoints[1][1]);
+      ctx.curveVertex(facePoints[2][0], facePoints[2][1]);
+      ctx.curveVertex(facePoints[1][0], facePoints[1][1]);
+      ctx.curveVertex(facePoints[0][0], facePoints[0][1]);
+      ctx.curveVertex(facePoints[0][0], facePoints[0][1]);
+      ctx.endShape();
+
+      const offsetEarX = round(0.44 * _size);
+      const widthEar = round(0.15 * _size);
+      const heightEar = round(0.15 * _size);
+
+      ctx.arc(-offsetEarX, 0, widthEar, heightEar, PI * 0.5, PI * 1.5);
+      ctx.arc(offsetEarX, 0, widthEar, heightEar, PI * 1.5, PI * 0.5);
+
+      const noiseValue2 = sigmoid(_noise, 3, 5);
+
+      ctx.fill(uiColor);
+      ctx.circle(
+        -offsetEyeX - noiseValue2 * round(0.025 * _size),
+        0,
+        round(0.05 * _size)
+      );
+      ctx.circle(
+        offsetEyeX - noiseValue2 * round(0.025 * _size),
+        0,
+        round(0.05 * _size)
+      );
+
+      drawHair(ctx, 0, round(-0.3 * _size), _size, 0.2 * _noise);
+      ctx.pop();
+    }
+
+    function drawHair(ctx, _x, _y, size, force) {
+      const barcodeSize = hairCode.reduce((a, b) => a + b, 0);
+      const scaleBar = round(size / barcodeSize);
+      const hairWidth = scaleBar * barcodeSize;
+      const offsetX = _x - hairWidth * 0.5;
+      const count = 7;
+      const segmentLen = round(0.033 * size);
+
+      ctx.noFill();
+
+      let segmentRotate = 0;
+      let px = 0;
+      let py = 0;
+      let x = 0;
+      let y = 0;
+
+      for (let segment = 0; segment < count; segment++) {
+        segmentRotate += force;
+        x = px + segmentLen * sin(segmentRotate);
+        y = py + segmentLen * cos(segmentRotate);
+
+        if (segment > 0) {
+          ctx.strokeCap(ROUND);
+        } else {
+          ctx.strokeCap(SQUARE);
+        }
+
+        let widthSum = 0;
+
+        hairCode.forEach((c, i, arr) => {
+          ctx.strokeWeight(c * scaleBar);
+          if (i % 2 === 0) {
+            ctx.stroke(uiColor);
+          } else {
+            ctx.noStroke();
+          }
+
+          ctx.line(
+            offsetX + widthSum + px,
+            _y + py,
+            offsetX + widthSum + x,
+            _y + y
+          );
+          if (i < arr.length - 1) {
+            widthSum += (arr[i] * 0.5 + arr[i + 1] * 0.5) * scaleBar;
+          }
+        });
+
+        px = x;
+        py = y;
+      }
+
+      let widthSum = 0;
+
+      hairCode.forEach((c, i, arr) => {
+        ctx.strokeWeight(c * scaleBar);
+        if (i % 2 === 0) {
+          ctx.stroke(uiColor);
+        } else {
+          ctx.noStroke();
+        }
+
+        const heightHair = round(0.73 * size);
+
+        if (i < arr.length / 2) {
+          ctx.arc(
+            _x,
+            _y,
+            abs(offsetX + widthSum) * 2,
+            heightHair - i * 5,
+            PI,
+            PI * 1.5
+          );
+        } else {
+          ctx.arc(
+            _x,
+            _y,
+            abs(offsetX + widthSum) * 2,
+            heightHair - (arr.length - i) * 5,
+            PI * 1.5,
+            0
+          );
+        }
+
+        if (i < arr.length - 1) {
+          widthSum += (arr[i] * 0.5 + arr[i + 1] * 0.5) * scaleBar;
+        }
+      });
+    }
+
+    function keyPressed() {
+      idleTimestamp = millis();
+
+      if (key === "Enter") {
+        keyInput = extractLastTwoCharacters(keyInput);
+        console.log(`SCANNED ${keyInput}`);
+        switch (keyInput) {
+          case "99":
+            exitButton.btn.clickAnim.trigger();
+            out.play();
+            document.querySelector("#loading-screen").classList.add("exit");
+            setTimeout(() => {
+              window.location.href = "index.html";
+            }, 500);
+            break;
+          case "50":
+            switch (mode) {
+              case "game":
+                sfx.play();
+                exportPhoto();
+                break;
+              case "photo":
+                mode = "game";
+                break;
+            }
+            break;
+        }
+
+        keyInput = "";
+      } else {
+        keyInput += key;
+      }
+    }
+
+    function exportPhoto() {
+      photoNoiseValue = noiseValue;
+      score = round(pow(1 - abs(photoNoiseValue / 2), 3) * 100);
+      photoRotation = random(-0.2, 0.2);
+      photo.background(255);
+      drawFace(
+        photo,
+        photo.width / 2,
+        photo.height / 2,
+        UIWidth * 0.6,
+        photoNoiseValue
+      );
+      if (score >= 90) {
+        winSound.play();
+        for (let i = 0; i < 8; i++) {
+          const angleRandom = random(i * QUARTER_PI, (i + 1) * QUARTER_PI);
+          const radiusRandom = random(photo.width * 0.4, photo.width * 0.43);
+          const x = photo.width * 0.5 + radiusRandom * cos(angleRandom);
+          const y = photo.width * 0.5 + radiusRandom * sin(angleRandom);
+          const size = random(photo.width * 0.03, photo.width * 0.07);
+          drawSparkle(photo, x, y, size);
+        }
+      } else if (score < 50) {
+        for (let i = 0; i < (50 - score) * 0.5; i++) {
+          const x = random(0, photo.width);
+          const y = random(photo.height * 0.1, photo.height * 0.7);
+          const dir = photoNoiseValue < 0 ? -1 : 1;
+          drawWindyLines(photo, x, y, dir, random(photo.width * 0.2, photo.width * 0.5));
+        }
+      }
+      timestamp = millis();
+      mode = "photo";
+    }
+
+    function drawSparkle(ctx, x, y, size) {
+      ctx.push();
+      ctx.translate(x, y);
+      ctx.strokeWeight(5);
+      ctx.noFill();
+      ctx.stroke(uiColor);
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(HALF_PI);
+        ctx.arc(-size, -size, size * 2, size * 2, 0, HALF_PI);
+      }
+      ctx.pop();
+    }
+
+    function drawWindyLines(ctx, x, y, dir, len) {
+      ctx.push();
+      ctx.translate(x, y);
+      ctx.strokeWeight(3);
+      ctx.noFill();
+      ctx.stroke(uiColor);
+      ctx.line(0, 0, len, 0);
+      ctx.pop();
+    }
+
+    function sigmoid(x, k, s) {
+      return k * (1 / (1 + pow(Math.E, -(s * x))) - 0.5);
+    }
+
+  </script>
+</body>
+
+</html>
