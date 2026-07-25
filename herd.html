@@ -65,7 +65,8 @@
         const x = sizeRef * 0.2 + uiOffset.x + random(sizeRef * 0.6);
         const y = uiOffset.y + gap * i + random(gap * 0.3, gap * 0.7);
         const dir = random() > 0.5 ? 1 : -1;
-        zebras.push(new Zebra(id, x, y, sizeRef * 0.24, dir * sizeRef * 0.20, 1400, zebraImg[i], zebraSfx[i]));
+        // zebras.push(new Zebra(id, x, y, sizeRef * 0.24, dir * sizeRef * 0.20, 1400, zebraImg[i], zebraSfx[i]));
+        zebras.push(new Zebra(id, x, y, sizeRef * 0.24, dir * sizeRef * 1.20, 9999, zebraImg[i], zebraSfx[i]));
       }
 
       setTimeout(() => {

@@ -191,6 +191,17 @@
       strokeWeight(sw);
       rect(0, 0, w, sw * 8);
       pop();
+
+      if (!triggered) {
+        push();
+        stroke(uiColor);
+        strokeWeight(sw * 3);
+        translate(x + sizeRef * 0.07, y - cs * 1.2);
+        line(0, sw * -35, 0, sw * -22);
+        line(0, sw * -22, sw * -5, sw * -27);
+        line(0, sw * -22, sw * 5, sw * -27);
+        pop();
+      }
     }
 
     function drawLeftCabinet(x, y, w, h, t) {
