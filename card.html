@@ -152,7 +152,8 @@
 
       push();
       if (width < height) {
-        exitButton.display("horizontal", 0, height * -0.48, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+        // exitButton.display("horizontal", 0, height * -0.48, sizeRef * 0.12, sizeRef * 0.04, uiColor);
+        exitButton.display("vertical", width * -0.5 + sizeRef * 0.025, height * 0.44, sizeRef * 0.12, sizeRef * 0.04, uiColor);
       } else {
         exitButton.display("vertical", width * -0.5 + sizeRef * 0.025, height * -0.5 + sizeRef * 0.08, sizeRef * 0.12, sizeRef * 0.04, uiColor);
       }
