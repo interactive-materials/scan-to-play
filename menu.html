@@ -34,6 +34,8 @@
     let sizeRef, uiOffset;
     let uiColor = "#000088";
 
+    let cardPlayCount = 0, treePlayCount = 0, herdPlayCount = 0, hairPlayCount = 0, timePlayCount = 0, testPlayCount = 0;
+
     function preload() {
       font = loadFont("assets/Nunito-Bold.ttf");
       // font = loadFont("assets/Amarante-Regular.ttf");
@@ -58,6 +60,26 @@
       testButton = new BarcodeButton(7, 7, 0.2, 1200, 500, 5000, 4, sfx[4], 0.05);
       // startButton = new BarcodeButton(1, 10, 0.5, 1, 1, 1, 4);
       textFont(font);
+
+      if (localStorage.getItem("cardPlayCount")) {
+        cardPlayCount = +localStorage.getItem("cardPlayCount");
+      }
+      if (localStorage.getItem("treePlayCount")) {
+        treePlayCount = +localStorage.getItem("treePlayCount");
+      }
+      if (localStorage.getItem("herdPlayCount")) {
+        herdPlayCount = +localStorage.getItem("herdPlayCount");
+      }
+      if (localStorage.getItem("hairPlayCount")) {
+        hairPlayCount = +localStorage.getItem("hairPlayCount");
+      }
+      if (localStorage.getItem("timePlayCount")) {
+        timePlayCount = +localStorage.getItem("timePlayCount");
+      }
+      if (localStorage.getItem("testPlayCount")) {
+        testPlayCount = +localStorage.getItem("testPlayCount");
+      }
+
       setTimeout(() => {
         document.querySelector("#loading-screen").classList.add("loaded");
       }, 200);
@@ -117,6 +139,8 @@
             hairButton.clickAnim.trigger();
             out.play();
             document.querySelector("#loading-screen").classList.add("exit");
+            hairPlayCount++;
+            localStorage.setItem("hairPlayCount", hairPlayCount);
             setTimeout(() => {
               window.location.href = "hair.html";
             }, 500);
@@ -125,6 +149,8 @@
             herdButton.clickAnim.trigger();
             out.play();
             document.querySelector("#loading-screen").classList.add("exit");
+            herdPlayCount++;
+            localStorage.setItem("herdPlayCount", herdPlayCount);
             setTimeout(() => {
               window.location.href = "herd.html";
             }, 500);
@@ -133,6 +159,8 @@
             treeButton.clickAnim.trigger();
             out.play();
             document.querySelector("#loading-screen").classList.add("exit");
+            treePlayCount++;
+            localStorage.setItem("treePlayCount", treePlayCount);
             setTimeout(() => {
               window.location.href = "tree.html";
             }, 500);
@@ -141,6 +169,8 @@
             cardButton.clickAnim.trigger();
             out.play();
             document.querySelector("#loading-screen").classList.add("exit");
+            cardPlayCount++;
+            localStorage.setItem("cardPlayCount", cardPlayCount);
             setTimeout(() => {
               window.location.href = "card.html";
             }, 500);
@@ -149,6 +179,8 @@
             timeButton.clickAnim.trigger();
             out.play();
             document.querySelector("#loading-screen").classList.add("exit");
+            timePlayCount++;
+            localStorage.setItem("timePlayCount", timePlayCount);
             setTimeout(() => {
               window.location.href = "time.html";
             }, 500);
@@ -157,6 +189,8 @@
             testButton.clickAnim.trigger();
             out.play();
             document.querySelector("#loading-screen").classList.add("exit");
+            testPlayCount++;
+            localStorage.setItem("testPlayCount", testPlayCount);
             setTimeout(() => {
               window.location.href = "test.html";
             }, 500);

@@ -44,6 +44,8 @@
     let sizeRef;
     let uiColor = "#000088"
 
+    let playCount = 0;
+
     function preload() {
       font = loadFont("assets/Nunito-Bold.ttf");
       // font = loadFont("assets/Amarante-Regular.ttf");
@@ -60,6 +62,10 @@
       setTimeout(() => {
         document.querySelector("#loading-screen").classList.add("loaded");
       }, 200);
+
+      if (localStorage.getItem("playCount")) {
+        playCount = +localStorage.getItem("playCount");
+      }
     }
 
     function draw() {
@@ -81,6 +87,8 @@
           startButton.clickAnim.trigger();
           out.play();
           document.querySelector("#loading-screen").classList.add("exit");
+          playCount++;
+          localStorage.setItem("playCount", playCount);
           setTimeout(() => {
             window.location.href = "menu.html";
           }, 500);

@@ -53,6 +53,8 @@
     let sizeRef, uiOffset;
     let uiColor = "#000088";
 
+    let winCountTree = 0;
+
     function preload() {
       font = loadFont("assets/Nunito-Bold.ttf");
       // font = loadFont("assets/Amarante-Regular.ttf");
@@ -89,6 +91,10 @@
       }
 
       drawCake(cakeImage, slices, perSlice, 0.3);
+
+      if (localStorage.getItem("winCountTree")) {
+        winCountTree = +localStorage.getItem("winCountTree");
+      }
 
       setTimeout(() => {
         document.querySelector("#loading-screen").classList.add("loaded");
@@ -258,6 +264,8 @@
               score = scores.reduce((a, b) => a + b, 0) / scores.length;
               if (score > 0.99) {
                 success.trigger(winSound);
+                winCountTree++;
+                localStorage.setItem("winCountTree", winCountTree);
               }
               setTimeout(() => {
                 out.play();

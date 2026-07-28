@@ -42,6 +42,8 @@
 
     let lose = false;
 
+    let winCountTime = 0;
+
     function preload() {
       font = loadFont("assets/Nunito-Bold.ttf");
       // font = loadFont("assets/Amarante-Regular.ttf");
@@ -61,6 +63,10 @@
       textFont(font);
 
       fence1 = new Fence(22);
+
+      if (localStorage.getItem("winCountTime")) {
+        winCountTime = +localStorage.getItem("winCountTime");
+      }
 
       setTimeout(() => {
         document.querySelector("#loading-screen").classList.add("loaded");
@@ -341,6 +347,11 @@
             exit = true;
             exitTimestamp = millis();
             ringSound.stop();
+
+            if (triggered) {
+              winCountTime++;
+              localStorage.setItem("winCountTime", winCountTime);
+            }
 
             setTimeout(() => {
               out.play();

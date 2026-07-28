@@ -53,6 +53,8 @@
     let uiColor = "#000088";
     let idealWidth = 1079, idealHeight = 832;
 
+    let hairCount = 0;
+
     function preload() {
       font = loadFont("assets/Nunito-Bold.ttf");
       // font = loadFont("assets/Amarante-Regular.ttf");
@@ -70,6 +72,11 @@
       UIWidth = idealHeight / 1.6;
       textFont(font);
       photo = createGraphics(UIWidth, UIWidth * 1.2);
+
+      if (localStorage.getItem("hairCount")) {
+        hairCount = +localStorage.getItem("hairCount");
+      }
+
       setTimeout(() => {
         document.querySelector("#loading-screen").classList.add("loaded");
       }, 500);
@@ -354,6 +361,8 @@
           case "50":
             switch (mode) {
               case "game":
+                hairCount++;
+                localStorage.setItem("hairCount", hairCount);
                 sfx.play();
                 exportPhoto();
                 break;

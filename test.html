@@ -43,6 +43,8 @@
     let lose = false;
     let onSound, offSound;
 
+    let winCount = 0;
+
     function preload() {
       font = loadFont("assets/Nunito-Bold.ttf");
       // font = loadFont("assets/Amarante-Regular.ttf");
@@ -74,6 +76,10 @@
       setTimeout(() => {
         document.querySelector("#loading-screen").classList.add("loaded");
       }, 500);
+
+      if (localStorage.getItem("winCount")) {
+        winCount = +localStorage.getItem("winCount");
+      }
 
       setTimeout(() => {
         gameRound = setRound(1);
@@ -139,7 +145,8 @@
               // win
               console.log("win");
               success.trigger(winSound);
-
+              winCount++;
+              localStorage.setItem("winCount", winCount);
               setTimeout(() => {
                 out.play();
                 document.querySelector("#loading-screen").classList.add("exit");

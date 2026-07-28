@@ -40,6 +40,8 @@
 
     let exiting = false;
 
+    let winCountHerd = 0;
+
     function preload() {
       font = loadFont("assets/Nunito-Bold.ttf");
       // font = loadFont("assets/Amarante-Regular.ttf");
@@ -67,6 +69,10 @@
         const dir = random() > 0.5 ? 1 : -1;
         // zebras.push(new Zebra(id, x, y, sizeRef * 0.24, dir * sizeRef * 0.20, 1400, zebraImg[i], zebraSfx[i]));
         zebras.push(new Zebra(id, x, y, sizeRef * 0.24, dir * sizeRef * 1.20, 9999, zebraImg[i], zebraSfx[i]));
+      }
+
+      if (localStorage.getItem("winCountHerd")) {
+        winCountHerd = +localStorage.getItem("winCountHerd");
       }
 
       setTimeout(() => {
@@ -115,6 +121,8 @@
       if (checkSuccess && !exiting) {
         success.trigger(winSound);
         exiting = true;
+        winCountHerd++;
+        localStorage.setItem("winCountHerd", winCountHerd);
         setTimeout(() => {
           out.play();
           document.querySelector("#loading-screen").classList.add("exit");
